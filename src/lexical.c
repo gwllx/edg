@@ -5098,6 +5098,11 @@ terminator has a zero sequence number.
       }  /* if */
     }  /* if */
   } else if (entries[idx].start_of_region == offset) {
+    /* Skip empty entries that cover no offset. */
+    while ((size_t)idx + 2 < mtmp->num_entries &&
+           entries[idx + 1].start_of_region == offset) {
+      ++idx;
+    }  /* while */
     result = &entries[idx];
   } else if (idx > 0) {
     /* start[idx] is greater than offset, so the previous entry covers it. */

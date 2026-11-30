@@ -1,0 +1,10 @@
+fe_only -DTEST_NUMBER=1 --macro_positions_in_diagnostics Test_name.c
+"Test_name.c", line 13: error: identifier "undeclared_1" is undefined
+  int f1(void) { return ADJ(1, +, undeclared_1); }
+                                  ^
+
+"Test_name.c", line 14: error: identifier "undeclared_2" is undefined
+  int f2(void) { return SEP(1, +, undeclared_2); }
+                                  ^
+
+2 errors detected in the compilation of "Test_name.c".
