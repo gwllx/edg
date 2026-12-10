@@ -1,0 +1,19 @@
+[GH #694]
+Generic lambdas in concept definitions and template declarators
+
+A generic lambda in a concept definition, a requires-clause, a function
+template declarator (e.g., a trailing return type), or a template parameter
+default argument was given template parameters with the same nesting depth
+as those of the enclosing template.  Substituting the enclosing template's
+arguments into the lambda then also replaced the lambda's own template
+parameters.  This made valid code fail and could cause a crash when a lambda
+template parameter's position was past the end of the enclosing template's
+parameter list.  For example:
+
+  template <typename T>
+  concept P = requires(T t) { []<typename E, typename F>(E, F) {}(t, 1.0); };
+  static_assert(P<int>);          // Previously a crash.
+
+  template <typename A, typename T>
+  concept C = requires(T t) { [](auto x) -> decltype(x) { return x; }(t); };
+  static_assert(C<void, int>);    // Previously failed.

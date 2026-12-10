@@ -28136,6 +28136,43 @@ present, the nesting depth "0" is used.
 }  /* template_nesting_depth */
 
 
+static a_template_nesting_depth enclosing_template_decl_param_depth(void)
+/*
+If the innermost enclosing template scope is a template declaration scope
+(rather than a template instantiation scope), return the nesting depth of
+its template parameters; otherwise, return zero.  The former is the case
+for constructs that are scanned directly in the template declaration scope
+without a prototype instantiation: concept definitions, requires-clauses,
+function template declarators (e.g., trailing return types), and template
+parameter default arguments.  The depth computed by template_nesting_depth
+does not account for the parameters of such a template declaration, so a
+generic lambda in one of these constructs uses this depth instead (see
+start_generic_lambda_state).
+*/
+{
+  a_template_nesting_depth	depth = 0;
+  a_scope_stack_entry_ptr	ssep = &scope_stack[depth_scope_stack];
+
+  for (; ssep != NULL; ssep = previous_scope_of(ssep)) {
+    if (ssep->kind == (a_scope_kind)sck_template_instantiation) {
+      if (!ssep->microsoft_specialization_instantiation_scope &&
+          ssep->template_arg_list != NULL) {
+        /* Enclosing template parameters are accounted for by
+           template_nesting_depth. */
+        break;
+      }  /* if */
+    } else if (ssep->kind == (a_scope_kind)sck_template_declaration &&
+               ssep->template_decl_info != NULL &&
+               ssep->template_decl_info->parameters != NULL) {
+      depth = nesting_depth_of_template_param(
+                                        ssep->template_decl_info->parameters);
+      break;
+    }  /* if */
+  }  /* for */
+  return depth;
+}  /* enclosing_template_decl_param_depth */
+
+
 void prescan_function_template_default_arg_expr(
 					a_param_type_ptr  ptp,
 					unsigned long	  param_number)
@@ -37441,6 +37478,7 @@ with the lambda declarator.
 */
 {
   a_template_decl_info_ptr  template_decl_info;
+  a_template_nesting_depth  enclosing_decl_depth;
 
   init_tmpl_decl_state_for_generated_member_template(templ_state, dps);
   templ_state->is_lambda = TRUE;
@@ -37449,6 +37487,16 @@ with the lambda declarator.
   templ_state->enclosing_scope = scope_stack_top().il_scope;
   /* Determine the nesting depth to be used for the member template. */
   nesting_depth_of_template(templ_state);
+  /* A lambda in, e.g., a concept definition is scanned in the template
+     declaration scope of the concept, with no instantiation scope.  Its
+     template parameters must still be nested inside those of the enclosing
+     template; otherwise they get the same coordinates as the enclosing
+     template's parameters and substituting the enclosing template's
+     arguments also replaces them. */
+  enclosing_decl_depth = enclosing_template_decl_param_depth();
+  if (enclosing_decl_depth > templ_state->nesting_depth) {
+    templ_state->nesting_depth = enclosing_decl_depth;
+  }  /* if */
   /* Create the template parameters. */
   templ_state->nesting_depth += 1;
   templ_state->number_of_template_param_clauses += 1;
